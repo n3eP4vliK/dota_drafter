@@ -1,0 +1,1154 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Dota 2 Drafter</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #0b0e13; color:#e6eaf0;
+    font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; }
+  #root { min-height: 100%; }
+  #boot { padding: 24px; font-size: 14px; line-height: 1.5; }
+  .err { color:#ff8a80; white-space:pre-wrap; }
+</style>
+</head>
+<body>
+<div id="root"><div id="boot">Loading libraries…</div></div>
+
+<script type="text/plain" id="app-src">
+const { useState, useMemo, useCallback, useEffect, useRef } = React;
+
+const ICON = (slug) =>
+  `https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/${slug}.png`;
+
+const HEROES = [
+  ["Alchemist", "alchemist", "str"], ["Axe", "axe", "str"], ["Bristleback", "bristleback", "str"],
+  ["Centaur Warrunner", "centaur", "str"], ["Chaos Knight", "chaos_knight", "str"],
+  ["Dawnbreaker", "dawnbreaker", "str"], ["Doom", "doom_bringer", "str"], ["Dragon Knight", "dragon_knight", "str"],
+  ["Earthshaker", "earthshaker", "str"], ["Elder Titan", "elder_titan", "str"], ["Huskar", "huskar", "str"],
+  ["Kunkka", "kunkka", "str"], ["Largo", "largo", "str"], ["Legion Commander", "legion_commander", "str"], ["Lifestealer", "life_stealer", "str"],
+  ["Mars", "mars", "str"], ["Night Stalker", "night_stalker", "str"], ["Ogre Magi", "ogre_magi", "str"],
+  ["Omniknight", "omniknight", "str"], ["Primal Beast", "primal_beast", "str"], ["Pudge", "pudge", "str"],
+  ["Slardar", "slardar", "str"], ["Spirit Breaker", "spirit_breaker", "str"], ["Sven", "sven", "str"],
+  ["Tidehunter", "tidehunter", "str"], ["Timbersaw", "shredder", "str"], ["Tiny", "tiny", "str"],
+  ["Treant Protector", "treant", "str"], ["Tusk", "tusk", "str"], ["Underlord", "abyssal_underlord", "str"],
+  ["Undying", "undying", "str"], ["Wraith King", "skeleton_king", "str"],
+  ["Anti-Mage", "antimage", "agi"], ["Arc Warden", "arc_warden", "uni"], ["Bloodseeker", "bloodseeker", "agi"], ["Bounty Hunter", "bounty_hunter", "agi"],
+  ["Clinkz", "clinkz", "agi"], ["Drow Ranger", "drow_ranger", "agi"], ["Ember Spirit", "ember_spirit", "agi"],
+  ["Faceless Void", "faceless_void", "agi"], ["Gyrocopter", "gyrocopter", "agi"], ["Hoodwink", "hoodwink", "agi"],
+  ["Juggernaut", "juggernaut", "agi"], ["Kez", "kez", "agi"], ["Luna", "luna", "agi"], ["Medusa", "medusa", "agi"],
+  ["Meepo", "meepo", "agi"], ["Monkey King", "monkey_king", "agi"], ["Morphling", "morphling", "agi"],
+  ["Naga Siren", "naga_siren", "agi"], ["Phantom Assassin", "phantom_assassin", "agi"],
+  ["Phantom Lancer", "phantom_lancer", "agi"], ["Razor", "razor", "agi"], ["Riki", "riki", "agi"],
+  ["Shadow Fiend", "nevermore", "agi"], ["Slark", "slark", "agi"], ["Sniper", "sniper", "agi"],
+  ["Spectre", "spectre", "agi"], ["Templar Assassin", "templar_assassin", "agi"], ["Terrorblade", "terrorblade", "agi"],
+  ["Troll Warlord", "troll_warlord", "agi"], ["Ursa", "ursa", "agi"], ["Vengeful Spirit", "vengefulspirit", "agi"],
+  ["Viper", "viper", "agi"], ["Weaver", "weaver", "agi"],
+  ["Ancient Apparition", "ancient_apparition", "int"], ["Crystal Maiden", "crystal_maiden", "int"],
+  ["Death Prophet", "death_prophet", "uni"], ["Disruptor", "disruptor", "int"], ["Enchantress", "enchantress", "int"],
+  ["Grimstroke", "grimstroke", "int"], ["Invoker", "invoker", "int"], ["Jakiro", "jakiro", "int"],
+  ["Keeper of the Light", "keeper_of_the_light", "int"], ["Leshrac", "leshrac", "int"], ["Lich", "lich", "int"],
+  ["Lina", "lina", "int"], ["Lion", "lion", "int"], ["Muerta", "muerta", "int"], ["Nature's Prophet", "furion", "uni"],
+  ["Necrophos", "necrolyte", "int"], ["Oracle", "oracle", "int"], ["Outworld Destroyer", "obsidian_destroyer", "int"],
+  ["Puck", "puck", "int"], ["Pugna", "pugna", "int"], ["Queen of Pain", "queenofpain", "int"],
+  ["Ringmaster", "ringmaster", "int"], ["Rubick", "rubick", "int"], ["Shadow Demon", "shadow_demon", "int"],
+  ["Silencer", "silencer", "int"], ["Skywrath Mage", "skywrath_mage", "int"], ["Storm Spirit", "storm_spirit", "int"],
+  ["Tinker", "tinker", "int"], ["Warlock", "warlock", "int"], ["Witch Doctor", "witch_doctor", "int"],
+  ["Zeus", "zuus", "int"],
+  ["Abaddon", "abaddon", "uni"], ["Lone Druid", "lone_druid", "agi"], ["Bane", "bane", "uni"], ["Batrider", "batrider", "uni"], ["Beastmaster", "beastmaster", "uni"],
+  ["Brewmaster", "brewmaster", "uni"], ["Broodmother", "broodmother", "agi"], ["Chen", "chen", "int"],
+  ["Clockwerk", "rattletrap", "str"], ["Dark Seer", "dark_seer", "int"], ["Dark Willow", "dark_willow", "int"],
+  ["Dazzle", "dazzle", "uni"], ["Earth Spirit", "earth_spirit", "str"], ["Enigma", "enigma", "uni"],
+  ["Io", "wisp", "uni"], ["Lycan", "lycan", "str"], ["Magnus", "magnataur", "uni"], ["Marci", "marci", "uni"],
+  ["Mirana", "mirana", "agi"], ["Nyx Assassin", "nyx_assassin", "uni"], ["Pangolier", "pangolier", "uni"],
+  ["Phoenix", "phoenix", "str"], ["Sand King", "sand_king", "uni"], ["Shadow Shaman", "shadow_shaman", "int"],
+  ["Snapfire", "snapfire", "uni"], ["Techies", "techies", "uni"], ["Venomancer", "venomancer", "uni"],
+  ["Visage", "visage", "uni"], ["Void Spirit", "void_spirit", "uni"], ["Windranger", "windrunner", "uni"],
+  ["Winter Wyvern", "winter_wyvern", "int"],
+].map(([name, slug, attr]) => ({ id: slug, name, slug, attr }));
+
+const HERO_BY_ID = Object.fromEntries(HEROES.map((h) => [h.id, h]));
+
+// Base: seat "first" = team with first pick, "second" = second pick.
+const SLOTS = [
+  { o: 1, seat: "first", type: "ban" }, { o: 2, seat: "first", type: "ban" },
+  { o: 3, seat: "second", type: "ban" }, { o: 4, seat: "second", type: "ban" },
+  { o: 5, seat: "first", type: "ban" }, { o: 6, seat: "second", type: "ban" },
+  { o: 7, seat: "second", type: "ban" }, { o: 8, seat: "first", type: "pick" },
+  { o: 9, seat: "second", type: "pick" }, { o: 10, seat: "first", type: "ban" },
+  { o: 11, seat: "first", type: "ban" }, { o: 12, seat: "second", type: "ban" },
+  { o: 13, seat: "second", type: "pick" }, { o: 14, seat: "first", type: "pick" },
+  { o: 15, seat: "first", type: "pick" }, { o: 16, seat: "second", type: "pick" },
+  { o: 17, seat: "second", type: "pick" }, { o: 18, seat: "first", type: "pick" },
+  { o: 19, seat: "first", type: "ban" }, { o: 20, seat: "second", type: "ban" },
+  { o: 21, seat: "first", type: "ban" }, { o: 22, seat: "second", type: "ban" },
+  { o: 23, seat: "first", type: "pick" }, { o: 24, seat: "second", type: "pick" },
+];
+
+const MAX_ALTS = 8;
+const ATTR = {
+  str: { label: "Strength", color: "#e0574f" },
+  agi: { label: "Agility", color: "#63c268" },
+  int: { label: "Intelligence", color: "#4aa3e0" },
+  uni: { label: "Universal", color: "#c479e6" },
+};
+const RADIANT = "#4f9ee8";
+const DIRE = "#e0574f";
+const GOLD = "#f2c14e";
+const other = (side) => (side === "radiant" ? "dire" : "radiant");
+
+/* hero icon with initials fallback */
+function HeroImg({ hero, style, className }) {
+  const [broken, setBroken] = useState(false);
+  if (!hero) return null;
+  if (broken) {
+    return (
+      <div
+        className={className}
+        style={{
+          ...style, display: "flex", alignItems: "center", justifyContent: "center",
+          background: "#20262f", color: "#8a94a3", fontWeight: 700, fontSize: 11, letterSpacing: 0.5,
+        }}
+      >
+        {hero.name.split(" ").map((w) => w[0]).join("").slice(0, 3).toUpperCase()}
+      </div>
+    );
+  }
+  return (
+    <img
+      className={className} src={ICON(hero.slug)} alt={hero.name} loading="lazy" draggable={false}
+      style={{ objectFit: "cover", ...style }} onError={() => setBroken(true)}
+    />
+  );
+}
+
+/* segmented toggle */
+function Segmented({ label, value, options, onChange }) {
+  return (
+    <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+      <span style={{ fontSize: 11, color: "#8a94a3", fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.5 }}>
+        {label}
+      </span>
+      <div style={{ display: "flex", background: "#12161d", border: "1px solid #2b333f", borderRadius: 8, padding: 2 }}>
+        {options.map((opt) => {
+          const on = value === opt.value;
+          return (
+            <button
+              key={opt.value}
+              onClick={() => onChange(opt.value)}
+              style={{
+                background: on ? opt.color || "#2b333f" : "transparent",
+                color: on ? "#0b0e13" : "#aeb6c1",
+                border: "none", borderRadius: 6, padding: "6px 12px",
+                fontSize: 12, fontWeight: 800, cursor: "pointer", transition: "all .1s",
+              }}
+            >
+              {opt.label}
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+function App() {
+  const [assign, setAssign] = useState({});
+  const [target, setTarget] = useState({ order: 1, kind: "main", altIndex: 0 });
+  const [search, setSearch] = useState("");
+  const [poolMode, setPoolMode] = useState("attr"); // "attr" (grouped) | "alpha" (A–Z)
+
+  // match configuration
+  const [firstPick, setFirstPick] = useState("radiant"); // which side picks first
+  const [leftSide, setLeftSide] = useState("radiant"); // which side is in the left column
+  const [copied, setCopied] = useState(false);
+  const [linkCopied, setLinkCopied] = useState(false);
+  const [notes, setNotes] = useState({}); // { [order]: "note text" }
+  const [gap, setGap] = useState(110); // width of the empty gap between board and pool (px)
+  const gutterRef = useRef(null);
+  const boardRef = useRef(null);
+  const searchRef = useRef(null);
+  const kb = useRef({}); // holds latest values for the keyboard handler
+
+  // keyboard: type to search, arrows to move slot, Enter to pick top result
+  useEffect(() => {
+    const onKey = (e) => {
+      const tag = (e.target.tagName || "").toLowerCase();
+      const inField = tag === "input" || tag === "textarea" || e.target.isContentEditable;
+
+      if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+        const seq = kb.current.orderSeq || [];
+        setTarget((prev) => {
+          const i = seq.indexOf(prev.order);
+          const ni = Math.min(seq.length - 1, Math.max(0, i + (e.key === "ArrowDown" ? 1 : -1)));
+          return { order: seq[ni], kind: "main", altIndex: 0 };
+        });
+        e.preventDefault();
+        return;
+      }
+      if (e.key === "Enter") {
+        const { search: q, searched: list, usedMain: used, assignHero: assign } = kb.current;
+        if (q && q.trim() && list && list.length) {
+          const first = list.find((h) => !used.has(h.id)) || list[0];
+          if (first) { assign(first.id); setSearch(""); }
+          e.preventDefault();
+        }
+        return;
+      }
+
+      if (inField) return;
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      if (e.key === "Escape") { setSearch(""); return; }
+      if (e.key === "Backspace") {
+        setSearch((s) => s.slice(0, -1));
+        if (searchRef.current) searchRef.current.focus();
+        e.preventDefault();
+        return;
+      }
+      if (e.key.length === 1 && e.key !== " ") {
+        setSearch((s) => s + e.key);
+        if (searchRef.current) searchRef.current.focus();
+        e.preventDefault();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+  const [savingPng, setSavingPng] = useState(false);
+
+  // export the draft board as a PNG (manual canvas render — reliable, no html2canvas)
+  const savePng = async () => {
+    setSavingPng(true);
+    try {
+      const S = 2; // resolution scale
+      const PICK_W = 116, BAN_W = 77, ALT_W = 36, ALT_H = 20, ALT_GAP = 4;
+      const COL_W = 116, COL_GAP = 8, PAD = 20, HEADER_H = 46, ROW_GAP = 6;
+      const NOTE_W = 104, NOTE_GAP = 10;
+      const hasNote = SLOTS.some((s) => get(s.o).main && notes[s.o]);
+      const NOTE_AREA = hasNote ? NOTE_W + NOTE_GAP : 0;
+      const hh = (w) => Math.round((w * 144) / 256);
+
+      const loadImg = (slug) =>
+        new Promise((res) => {
+          const img = new Image();
+          img.crossOrigin = "anonymous";
+          img.onload = () => res(img);
+          img.onerror = () => res(null);
+          // CORS proxy so the canvas isn't tainted (Steam CDN sends no CORS headers)
+          img.src = "https://images.weserv.nl/?url=" +
+            encodeURIComponent(ICON(slug).replace(/^https?:\/\//, ""));
+        });
+
+      // preload all used hero images
+      const ids = new Set();
+      Object.values(assign).forEach((a) => {
+        if (a.main) ids.add(a.main);
+        (a.alts || []).forEach((x) => ids.add(x));
+      });
+      const imgMap = {};
+      await Promise.all([...ids].map(async (id) => { imgMap[id] = await loadImg(HERO_BY_ID[id].slug); }));
+
+      const STEP = 0.3;
+      const perRow = Math.max(1, Math.floor((PICK_W + ALT_GAP) / (ALT_W + ALT_GAP)));
+      const mH = (t) => hh(t === "ban" ? BAN_W : PICK_W);
+      let yC = 0;
+      const colBottom = { radiant: 0, dire: 0 };
+      const posMap = {};
+      SLOTS.forEach((s) => {
+        const a = get(s.o);
+        const side = seatSide(s.seat);
+        const h = mH(s.type);
+        const rows = a.alts.length ? Math.ceil(a.alts.length / perRow) : 0;
+        const aH = rows ? rows * (ALT_H + ALT_GAP) : 0;
+        const top = Math.max(yC, colBottom[side]);
+        posMap[s.o] = { top, side };
+        colBottom[side] = top + h + aH + ROW_GAP;
+        yC = top + h * STEP;
+      });
+      const bodyH = Math.max(colBottom.radiant, colBottom.dire);
+      const W = PAD * 2 + NOTE_AREA * 2 + COL_W * 2 + COL_GAP;
+      const H = PAD * 2 + HEADER_H + bodyH;
+
+      const canvas = document.createElement("canvas");
+      canvas.width = W * S; canvas.height = H * S;
+      const ctx = canvas.getContext("2d");
+      ctx.scale(S, S);
+      ctx.fillStyle = "#0b0e13";
+      ctx.fillRect(0, 0, W, H);
+
+      const rr = (x, y, w, h, r) => {
+        ctx.beginPath();
+        ctx.moveTo(x + r, y);
+        ctx.arcTo(x + w, y, x + w, y + h, r);
+        ctx.arcTo(x + w, y + h, x, y + h, r);
+        ctx.arcTo(x, y + h, x, y, r);
+        ctx.arcTo(x, y, x + w, y, r);
+        ctx.closePath();
+      };
+      const drawCover = (img, x, y, w, h, gray) => {
+        ctx.save();
+        rr(x, y, w, h, 6); ctx.clip();
+        if (gray) ctx.filter = "grayscale(1) brightness(.62)";
+        const ir = img.width / img.height, br = w / h;
+        let sw = img.width, sh = img.height, sx = 0, sy = 0;
+        if (ir > br) { sw = img.height * br; sx = (img.width - sw) / 2; }
+        else { sh = img.width / br; sy = (img.height - sh) / 2; }
+        ctx.drawImage(img, sx, sy, sw, sh, x, y, w, h);
+        ctx.restore();
+      };
+      const drawInitials = (hero, x, y, w, h) => {
+        ctx.save();
+        rr(x, y, w, h, 6); ctx.clip();
+        ctx.fillStyle = "#20262f"; ctx.fillRect(x, y, w, h);
+        ctx.fillStyle = "#8a94a3";
+        ctx.font = "700 " + Math.round(h * 0.34) + "px 'Segoe UI', sans-serif";
+        ctx.textAlign = "center"; ctx.textBaseline = "middle";
+        ctx.fillText(hero.name.split(" ").map((wd) => wd[0]).join("").slice(0, 3).toUpperCase(), x + w / 2, y + h / 2);
+        ctx.restore();
+      };
+      // wrapped note text; returns number of lines drawn
+      const drawNote = (text, x, y, maxW, align) => {
+        ctx.font = "600 11px 'Segoe UI', sans-serif";
+        ctx.fillStyle = "#c9b98a";
+        ctx.textAlign = align;
+        ctx.textBaseline = "top";
+        const words = text.split(/\s+/);
+        let line = "", yy = y, lines = 0;
+        const flush = () => { ctx.fillText(line, x, yy); yy += 14; lines++; line = ""; };
+        for (const w of words) {
+          const test = line ? line + " " + w : w;
+          if (ctx.measureText(test).width > maxW && line) { flush(); line = w; }
+          else line = test;
+        }
+        if (line) flush();
+        return lines;
+      };
+
+      // headers
+      [leftSide, other(leftSide)].forEach((side, ci) => {
+        const colX = PAD + NOTE_AREA + ci * (COL_W + COL_GAP);
+        const color = side === "radiant" ? RADIANT : DIRE;
+        ctx.fillStyle = color;
+        ctx.font = "900 15px 'Segoe UI', sans-serif";
+        ctx.textAlign = "center"; ctx.textBaseline = "middle";
+        ctx.fillText(side === "radiant" ? "RADIANT" : "DIRE", colX + COL_W / 2, PAD + 12);
+        ctx.fillStyle = "#8a94a3";
+        ctx.font = "700 9px 'Segoe UI', sans-serif";
+        ctx.fillText(side === firstPick ? "FIRST PICK" : "SECOND PICK", colX + COL_W / 2, PAD + 28);
+        ctx.strokeStyle = color + "88"; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.moveTo(colX, PAD + 38); ctx.lineTo(colX + COL_W, PAD + 38); ctx.stroke();
+      });
+
+      // slots in draft order (cascade)
+      SLOTS.forEach((s) => {
+        const p = posMap[s.o];
+        const a = get(s.o);
+        const ban = s.type === "ban";
+        const isLeft = p.side === leftSide;
+        const color = p.side === "radiant" ? RADIANT : DIRE;
+        const colX = PAD + NOTE_AREA + (isLeft ? 0 : (COL_W + COL_GAP));
+        const mw = ban ? BAN_W : PICK_W;
+        const mh = mH(s.type);
+        const mx = colX + (ban ? (isLeft ? COL_W - mw : 0) : 0);
+        const my = PAD + HEADER_H + p.top;
+        const main = a.main ? HERO_BY_ID[a.main] : null;
+        ctx.fillStyle = "#10141b"; rr(mx, my, mw, mh, 6); ctx.fill();
+        if (main && imgMap[a.main]) drawCover(imgMap[a.main], mx, my, mw, mh, ban);
+        else if (main) drawInitials(HERO_BY_ID[a.main], mx, my, mw, mh);
+        ctx.strokeStyle = "#2b333f"; ctx.lineWidth = 1; rr(mx, my, mw, mh, 6); ctx.stroke();
+        if (main && ban) {
+          ctx.save(); rr(mx, my, mw, mh, 6); ctx.clip();
+          ctx.strokeStyle = "#e23b30"; ctx.lineWidth = 4;
+          ctx.beginPath(); ctx.moveTo(mx, my); ctx.lineTo(mx + mw, my + mh); ctx.stroke();
+          ctx.restore();
+        }
+        ctx.fillStyle = "#0b0e13d8";
+        rr(mx + 3, my + 3, s.o >= 10 ? 20 : 15, 15, 3); ctx.fill();
+        ctx.strokeStyle = color + "aa"; ctx.lineWidth = 1;
+        rr(mx + 3, my + 3, s.o >= 10 ? 20 : 15, 15, 3); ctx.stroke();
+        ctx.fillStyle = "#fff"; ctx.font = "800 10px 'Segoe UI', sans-serif";
+        ctx.textAlign = "center"; ctx.textBaseline = "middle";
+        ctx.fillText(String(s.o), mx + 3 + (s.o >= 10 ? 10 : 7.5), my + 11);
+        if (!main) {
+          ctx.fillStyle = ban ? "#a5453f" : "#4a535f";
+          ctx.font = "800 9px 'Segoe UI', sans-serif";
+          ctx.fillText(ban ? "BAN" : "PICK", mx + mw / 2, my + mh / 2 + 4);
+        }
+        a.alts.forEach((hid, i) => {
+          const row = Math.floor(i / perRow), col = i % perRow;
+          const ax = mx + col * (ALT_W + ALT_GAP);
+          const ay = my + mh + 4 + row * (ALT_H + ALT_GAP);
+          ctx.fillStyle = "#10141b"; rr(ax, ay, ALT_W, ALT_H, 4); ctx.fill();
+          if (imgMap[hid]) drawCover(imgMap[hid], ax, ay, ALT_W, ALT_H, false);
+          else drawInitials(HERO_BY_ID[hid], ax, ay, ALT_W, ALT_H);
+          ctx.strokeStyle = "#2b333f"; ctx.lineWidth = 1; rr(ax, ay, ALT_W, ALT_H, 4); ctx.stroke();
+        });
+
+        // note beside the hero (outer side)
+        if (main && notes[s.o]) {
+          const noteTop = my + 1;
+          if (isLeft) {
+            const nRight = colX - NOTE_GAP;            // text ends just left of the column
+            const lines = drawNote(notes[s.o], nRight, noteTop, NOTE_W, "right");
+            ctx.strokeStyle = GOLD + "99"; ctx.lineWidth = 2;
+            ctx.beginPath(); ctx.moveTo(nRight + 4, noteTop); ctx.lineTo(nRight + 4, noteTop + lines * 14); ctx.stroke();
+          } else {
+            const nLeft = colX + COL_W + NOTE_GAP;     // text starts just right of the column
+            const lines = drawNote(notes[s.o], nLeft, noteTop, NOTE_W, "left");
+            ctx.strokeStyle = GOLD + "99"; ctx.lineWidth = 2;
+            ctx.beginPath(); ctx.moveTo(nLeft - 4, noteTop); ctx.lineTo(nLeft - 4, noteTop + lines * 14); ctx.stroke();
+          }
+        }
+      });
+
+      const link = document.createElement("a");
+      link.download = "dota-draft.png";
+      link.href = canvas.toDataURL("image/png");
+      link.click();
+    } catch (e) {
+      alert("Could not export PNG. The hero image CDN may be blocking cross-origin access.");
+    } finally {
+      setSavingPng(false);
+    }
+  };
+
+  // dragging the divider changes ONLY the gap, not the slot size
+  const startDrag = (e) => {
+    e.preventDefault();
+    const startX = e.clientX;
+    const startW = gutterRef.current ? gutterRef.current.offsetWidth : gap;
+    const onMove = (ev) => {
+      const w = Math.max(16, Math.min(600, startW + (ev.clientX - startX)));
+      if (gutterRef.current) gutterRef.current.style.width = w + "px";
+    };
+    const onUp = () => {
+      window.removeEventListener("mousemove", onMove);
+      window.removeEventListener("mouseup", onUp);
+      document.body.style.userSelect = "";
+      if (gutterRef.current) setGap(gutterRef.current.offsetWidth);
+    };
+    document.body.style.userSelect = "none";
+    window.addEventListener("mousemove", onMove);
+    window.addEventListener("mouseup", onUp);
+  };
+
+  // load a shared draft from the URL, otherwise the saved one
+  useEffect(() => {
+    // URL-shared draft (?d=...) takes precedence
+    try {
+      const d = new URLSearchParams(window.location.search).get("d");
+      if (d) {
+        const p = JSON.parse(decodeURIComponent(escape(atob(decodeURIComponent(d)))));
+        if (p.a) setAssign(p.a);
+        if (p.fp) setFirstPick(p.fp);
+        if (p.ls) setLeftSide(p.ls);
+        if (p.n) setNotes(p.n);
+        return;
+      }
+    } catch (e) { /* bad or missing share code */ }
+
+    (async () => {
+      try {
+        const r = await window.storage.get("dota_draft");
+        if (r && r.value) {
+          const d = JSON.parse(r.value);
+          if (d.assign) setAssign(d.assign);
+          if (d.firstPick) setFirstPick(d.firstPick);
+          if (d.leftSide) setLeftSide(d.leftSide);
+          if (d.gap != null) setGap(Math.max(16, Math.min(600, d.gap)));
+          if (d.notes) setNotes(d.notes);
+        }
+      } catch (e) { /* no saved data or storage unavailable */ }
+    })();
+  }, []);
+
+  // auto-save on any change
+  useEffect(() => {
+    (async () => {
+      try {
+        await window.storage.set("dota_draft", JSON.stringify({ assign, firstPick, leftSide, gap, notes }));
+      } catch (e) { /* storage unavailable */ }
+    })();
+  }, [assign, firstPick, leftSide, gap, notes]);
+
+  const get = (o) => assign[o] || { main: null, alts: [] };
+  const seatSide = (seat) => (seat === "first" ? firstPick : other(firstPick));
+
+  const usedMain = useMemo(() => {
+    const s = new Set();
+    Object.values(assign).forEach((a) => a.main && s.add(a.main));
+    return s;
+  }, [assign]);
+
+  const nextEmptyMain = useCallback(
+    (fromOrder) => {
+      const ordered = SLOTS.map((s) => s.o);
+      const start = ordered.indexOf(fromOrder);
+      for (let i = 1; i <= ordered.length; i++) {
+        const o = ordered[(start + i) % ordered.length];
+        if (!(assign[o] && assign[o].main)) return o;
+      }
+      return null;
+    },
+    [assign]
+  );
+
+  const assignHero = useCallback(
+    (heroId) => {
+      setAssign((prev) => {
+        const cur = prev[target.order] || { main: null, alts: [] };
+        const next = { ...prev };
+        if (target.kind === "main") {
+          if (usedMain.has(heroId) && cur.main !== heroId) return prev;
+          next[target.order] = { ...cur, main: heroId };
+        } else {
+          if (cur.alts.includes(heroId) || cur.alts.length >= MAX_ALTS) return prev;
+          next[target.order] = { ...cur, alts: [...cur.alts, heroId] };
+        }
+        return next;
+      });
+      if (target.kind === "main") {
+        const nxt = nextEmptyMain(target.order);
+        if (nxt != null) setTarget({ order: nxt, kind: "main", altIndex: 0 });
+      }
+    },
+    [target, usedMain, nextEmptyMain]
+  );
+
+  const clearMain = (o) => setAssign((p) => ({ ...p, [o]: { ...get(o), main: null } }));
+  const removeAlt = (o, i) =>
+    setAssign((p) => {
+      const cur = p[o] || { main: null, alts: [] };
+      return { ...p, [o]: { ...cur, alts: cur.alts.filter((_, k) => k !== i) } };
+    });
+  const promoteAlt = (o, i) =>
+    setAssign((p) => {
+      const cur = p[o] || { main: null, alts: [] };
+      const hero = cur.alts[i];
+      const newAlts = cur.alts.filter((_, k) => k !== i);
+      if (cur.main) newAlts.unshift(cur.main);
+      return { ...p, [o]: { main: hero, alts: newAlts.slice(0, MAX_ALTS) } };
+    });
+  const resetAll = () => {
+    setAssign({});
+    setNotes({});
+    setTarget({ order: 1, kind: "main", altIndex: 0 });
+    try { window.storage.delete("dota_draft"); } catch (e) {}
+  };
+
+  // edit a note for a slot (simple prompt-based editor)
+  const editNote = (o) => {
+    const cur = notes[o] || "";
+    const next = window.prompt("Note for this pick (why / role / lane):", cur);
+    if (next === null) return; // cancelled
+    setNotes((n) => {
+      const copy = { ...n };
+      if (next.trim()) copy[o] = next.trim();
+      else delete copy[o];
+      return copy;
+    });
+  };
+
+  // build a shareable link that encodes the whole draft
+  const shareLink = () => {
+    try {
+      const payload = { a: assign, fp: firstPick, ls: leftSide, n: notes };
+      const enc = encodeURIComponent(btoa(unescape(encodeURIComponent(JSON.stringify(payload)))));
+      const url = window.location.origin + window.location.pathname + "?d=" + enc;
+      navigator.clipboard.writeText(url);
+      setLinkCopied(true);
+      setTimeout(() => setLinkCopied(false), 1600);
+    } catch (e) {
+      alert("Could not create the share link.");
+    }
+  };
+
+  const orderSeq = SLOTS.map((s) => s.o); // 1..24 in draft order
+
+  // skip the current cell — move the pointer forward without filling it
+  const stepForward = () => {
+    const idx = orderSeq.indexOf(target.order);
+    if (idx < orderSeq.length - 1) setTarget({ order: orderSeq[idx + 1], kind: "main", altIndex: 0 });
+  };
+
+  // go back — clear the cell we're leaving, then move the pointer to the previous one
+  const stepBack = () => {
+    clearMain(target.order);
+    const idx = orderSeq.indexOf(target.order);
+    if (idx > 0) setTarget({ order: orderSeq[idx - 1], kind: "main", altIndex: 0 });
+  };
+
+  const copyDraft = () => {
+    const lines = [];
+    ["radiant", "dire"].forEach((side) => {
+      lines.push(side === "radiant" ? "RADIANT" : "DIRE");
+      SLOTS.filter((s) => seatSide(s.seat) === side).forEach((s) => {
+        const a = get(s.o);
+        const main = a.main ? HERO_BY_ID[a.main].name : "—";
+        const alts = a.alts.map((id) => HERO_BY_ID[id].name).join(", ");
+        lines.push(`#${s.o} ${s.type === "ban" ? "BAN " : "PICK"}: ${main}${alts ? "  (alt: " + alts + ")" : ""}`);
+      });
+      lines.push("");
+    });
+    try {
+      navigator.clipboard.writeText(lines.join("\n"));
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1500);
+    } catch (e) {}
+  };
+
+  const searched = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return HEROES.filter((h) => !q || h.name.toLowerCase().includes(q) || h.slug.includes(q));
+  }, [search]);
+
+  const alphaList = useMemo(
+    () => [...searched].sort((a, b) => a.name.localeCompare(b.name)),
+    [searched]
+  );
+
+  // keep the keyboard handler supplied with fresh values
+  kb.current = { search, searched, usedMain, assignHero, orderSeq };
+
+  const heroCell = (h) => {
+    const used = usedMain.has(h.id);
+    return (
+      <div
+        key={h.id} onClick={() => !used && assignHero(h.id)} title={h.name}
+        style={{
+          position: "relative", borderRadius: 6, overflow: "hidden",
+          cursor: used ? "default" : "pointer", border: "1px solid #2b333f",
+          opacity: used ? 0.28 : 1, transition: "transform .08s, opacity .12s",
+        }}
+        onMouseEnter={(e) => { if (!used) e.currentTarget.style.transform = "translateY(-2px)"; }}
+        onMouseLeave={(e) => { e.currentTarget.style.transform = "translateY(0)"; }}
+      >
+        <HeroImg hero={h} style={{ width: "100%", height: 36, display: "block" }} />
+      </div>
+    );
+  };
+
+  const isActive = (o, kind, altIndex) =>
+    target.order === o && target.kind === kind && (kind === "main" || target.altIndex === altIndex);
+
+  const slotsForSide = (side) => SLOTS.filter((s) => seatSide(s.seat) === side);
+
+  /* single slot */
+  const Slot = ({ s, position }) => {
+    const a = get(s.o);
+    const main = a.main ? HERO_BY_ID[a.main] : null;
+    const team = seatSide(s.seat);
+    const teamColor = team === "radiant" ? RADIANT : DIRE;
+    const ban = s.type === "ban";
+    const mainActive = isActive(s.o, "main");
+    const altActive = target.order === s.o && target.kind === "alt";
+
+    const cornerBtn = {
+      width: 15, height: 15, display: "flex", alignItems: "center", justifyContent: "center",
+      background: "#0b0e13d8", borderRadius: 4, fontSize: 11, cursor: "pointer", lineHeight: 1,
+    };
+
+    return (
+      <div
+        style={{
+          position: "relative",
+          display: "flex", flexDirection: "column", gap: 3,
+          alignItems: ban ? (position === "left" ? "flex-end" : "flex-start") : "stretch",
+        }}
+      >
+        <div
+          className="draft-slot"
+          onClick={() => setTarget({ order: s.o, kind: "main", altIndex: 0 })}
+          title={main ? (notes[s.o] ? main.name + " — " + notes[s.o] : main.name) : "Select hero"}
+          style={{
+            position: "relative", width: ban ? "66%" : "100%", aspectRatio: "256 / 144",
+            borderRadius: 7, overflow: "hidden", cursor: "pointer",
+            border: `1px solid ${mainActive || altActive ? GOLD : "#2b333f"}`, background: "#10141b",
+            boxShadow: mainActive ? `0 0 0 1px ${GOLD}66` : "none",
+          }}
+        >
+          {main ? (
+            <>
+              <HeroImg
+                hero={main}
+                style={{ width: "100%", height: "100%", filter: ban ? "grayscale(1) brightness(.62)" : "none" }}
+              />
+              {ban && (
+                <svg
+                  width="100%" height="100%" preserveAspectRatio="none"
+                  style={{ position: "absolute", inset: 0, pointerEvents: "none" }}
+                >
+                  <line x1="0" y1="0" x2="100%" y2="100%" stroke="#e23b30" strokeWidth="4" />
+                </svg>
+              )}
+            </>
+          ) : (
+            <div
+              style={{
+                width: "100%", height: "100%", display: "flex", alignItems: "center", justifyContent: "center",
+                color: mainActive ? GOLD : ban ? "#a5453f" : "#4a535f",
+                fontSize: 10, fontWeight: 800, letterSpacing: 1, textTransform: "uppercase",
+              }}
+            >
+              {mainActive ? "pick →" : ban ? "Ban" : "Pick"}
+            </div>
+          )}
+
+          {/* slot number */}
+          <span
+            style={{
+              position: "absolute", top: 2, left: 2, fontSize: 10, fontWeight: 800,
+              color: "#fff", background: "#0b0e13d8", border: `1px solid ${teamColor}aa`,
+              borderRadius: 4, padding: "0 4px", lineHeight: "15px", pointerEvents: "none",
+            }}
+          >
+            {s.o}
+          </span>
+
+          {/* buttons on a picked hero: note, "+" alternative, "x" clear */}
+          {main && (
+            <div className="draft-actions" style={{ position: "absolute", top: 2, right: 2, display: "flex", gap: 3 }}>
+              <span
+                onClick={(e) => { e.stopPropagation(); editNote(s.o); }}
+                title={notes[s.o] ? "Edit note" : "Add note"}
+                style={{ ...cornerBtn, color: notes[s.o] ? GOLD : "#cfd6df", fontSize: 10 }}
+              >
+                ✎
+              </span>
+              {a.alts.length < MAX_ALTS && (
+                <span
+                  onClick={(e) => { e.stopPropagation(); setTarget({ order: s.o, kind: "alt", altIndex: a.alts.length }); }}
+                  title="Add alternative"
+                  style={{ ...cornerBtn, fontWeight: 800, color: altActive ? "#0b0e13" : "#cfd6df", background: altActive ? GOLD : "#0b0e13d8" }}
+                >
+                  +
+                </span>
+              )}
+              <span
+                onClick={(e) => { e.stopPropagation(); clearMain(s.o); }}
+                title="Clear"
+                style={{ ...cornerBtn, color: "#cfd6df" }}
+              >
+                ✕
+              </span>
+            </div>
+          )}
+        </div>
+
+        {/* alternatives — horizontal row UNDER the main icon */}
+        {a.alts.length > 0 && (
+          <div style={{ display: "flex", flexWrap: "wrap", gap: 3 }}>
+            {a.alts.map((hid, i) => {
+              const h = HERO_BY_ID[hid];
+              return (
+                <div
+                  key={hid + i} onClick={() => promoteAlt(s.o, i)}
+                  title={`${h.name} — click to make it the main pick`}
+                  style={{
+                    position: "relative", width: 36, height: 20, borderRadius: 4,
+                    overflow: "hidden", cursor: "pointer", border: "1px solid #2b333f",
+                  }}
+                >
+                  <HeroImg hero={h} style={{ width: "100%", height: "100%" }} />
+                  <span
+                    onClick={(e) => { e.stopPropagation(); removeAlt(s.o, i); }} title="Remove"
+                    style={{
+                      position: "absolute", top: -1, right: -1, width: 13, height: 13,
+                      background: "#000000cc", color: "#ff8a80", fontSize: 10, lineHeight: "13px",
+                      textAlign: "center", borderBottomLeftRadius: 4,
+                    }}
+                  >
+                    ×
+                  </span>
+                </div>
+              );
+            })}
+          </div>
+        )}
+
+        {/* note text shown beside the hero, on the outer side */}
+        {main && notes[s.o] && (
+          <div
+            onClick={() => editNote(s.o)}
+            title="Click to edit note"
+            style={{
+              position: "absolute", top: 0, width: 90, cursor: "pointer",
+              ...(position === "left"
+                ? { right: "calc(100% + 8px)", textAlign: "right", borderRight: `2px solid ${GOLD}99`, paddingRight: 5 }
+                : { left: "calc(100% + 8px)", textAlign: "left", borderLeft: `2px solid ${GOLD}99`, paddingLeft: 5 }),
+              fontSize: 10, lineHeight: "13px", color: "#c9b98a", wordBreak: "break-word",
+            }}
+          >
+            {notes[s.o]}
+          </div>
+        )}
+      </div>
+    );
+  };
+
+  const ColumnHeader = ({ side }) => {
+    const color = side === "radiant" ? RADIANT : DIRE;
+    const isFirst = side === firstPick;
+    return (
+      <div
+        style={{
+          fontWeight: 900, letterSpacing: 1.5, color, textTransform: "uppercase",
+          textAlign: "center", padding: "2px 0 5px", borderBottom: `2px solid ${color}55`,
+        }}
+      >
+        <div style={{ fontSize: 13 }}>{side === "radiant" ? "Radiant" : "Dire"}</div>
+        <div style={{ fontSize: 9, color: "#8a94a3", fontWeight: 700 }}>
+          {isFirst ? "first pick" : "second pick"}
+        </div>
+      </div>
+    );
+  };
+
+  const stageOf = (o) => (o <= 9 ? 1 : o <= 18 ? 2 : 3);
+  // number of this pick/ban within its stage, counted separately for each side
+  const stageIndex = (o) => {
+    const slot = SLOTS.find((x) => x.o === o);
+    if (!slot) return 0;
+    const st = stageOf(o), side = seatSide(slot.seat);
+    let n = 0;
+    for (const x of SLOTS) {
+      if (x.o > o) break;
+      if (stageOf(x.o) === st && seatSide(x.seat) === side && x.type === slot.type) n++;
+    }
+    return n;
+  };
+
+  const activeSlotType = SLOTS.find((s) => s.o === target.order)?.type;
+
+  return (
+    <div
+      style={{
+        fontFamily: "'Segoe UI', system-ui, -apple-system, sans-serif",
+        background: "radial-gradient(1200px 600px at 50% -10%, #182130, #0b0e13 60%)",
+        color: "#e6eaf0", minHeight: "100vh", padding: 12, boxSizing: "border-box",
+      }}
+    >
+      <style>{`
+        .draft-actions { opacity: 0; pointer-events: none; transition: opacity .12s; }
+        .draft-slot:hover .draft-actions { opacity: 1; pointer-events: auto; }
+      `}</style>
+      <div style={{ display: "flex", alignItems: "center", gap: 14, marginBottom: 10, flexWrap: "wrap" }}>
+        <div style={{ fontSize: 20, fontWeight: 900, letterSpacing: 1 }}>
+          <span style={{ color: RADIANT }}>DOTA 2</span> <span>DRAFTER</span>
+        </div>
+        <button
+          onClick={shareLink}
+          title="Copy a link that opens this exact draft"
+          style={{
+            marginLeft: "auto", background: linkCopied ? GOLD : "#1c232d", color: linkCopied ? "#0b0e13" : "#cfd6df",
+            border: "1px solid #313a47", borderRadius: 8, padding: "8px 14px",
+            fontSize: 13, fontWeight: 700, cursor: "pointer",
+          }}
+        >
+          {linkCopied ? "Link copied ✓" : "Share link"}
+        </button>
+        <button
+          onClick={savePng}
+          disabled={savingPng}
+          style={{
+            background: "#1c232d", color: "#cfd6df", border: "1px solid #313a47",
+            borderRadius: 8, padding: "8px 14px", fontSize: 13, fontWeight: 700,
+            cursor: savingPng ? "default" : "pointer", opacity: savingPng ? 0.6 : 1,
+          }}
+        >
+          {savingPng ? "Saving…" : "Save PNG"}
+        </button>
+        <button
+          onClick={copyDraft}
+          style={{
+            background: copied ? GOLD : "#1c232d", color: copied ? "#0b0e13" : "#cfd6df",
+            border: "1px solid #313a47", borderRadius: 8, padding: "8px 14px",
+            fontSize: 13, fontWeight: 700, cursor: "pointer",
+          }}
+        >
+          {copied ? "Copied ✓" : "Copy draft"}
+        </button>
+      </div>
+
+      {/* match setup panel */}
+      <div
+        style={{
+          display: "flex", gap: 14, flexWrap: "wrap", alignItems: "center",
+          background: "#10141b", border: "1px solid #232b36", borderRadius: 10,
+          padding: "8px 14px", marginBottom: 10,
+        }}
+      >
+        <Segmented
+          label="First pick"
+          value={firstPick}
+          onChange={setFirstPick}
+          options={[
+            { value: "radiant", label: "Radiant", color: RADIANT },
+            { value: "dire", label: "Dire", color: DIRE },
+          ]}
+        />
+        <Segmented
+          label="Left side"
+          value={leftSide}
+          onChange={setLeftSide}
+          options={[
+            { value: "radiant", label: "Radiant", color: RADIANT },
+            { value: "dire", label: "Dire", color: DIRE },
+          ]}
+        />
+        <div style={{ marginLeft: "auto", display: "flex", gap: 8 }}>
+          <button
+            onClick={stepBack}
+            title="Go back and clear the current cell"
+            style={{
+              background: "#1c232d", color: "#cfd6df", border: "1px solid #313a47",
+              borderRadius: 8, padding: "8px 14px", fontSize: 12, fontWeight: 700, cursor: "pointer",
+            }}
+          >
+            ↩ Step Back
+          </button>
+          <button
+            onClick={stepForward}
+            title="Skip this cell"
+            style={{
+              background: "#1c232d", color: "#cfd6df", border: "1px solid #313a47",
+              borderRadius: 8, padding: "8px 14px", fontSize: 12, fontWeight: 700, cursor: "pointer",
+            }}
+          >
+            ↪ Step Forward
+          </button>
+          <button
+            onClick={resetAll}
+            style={{
+              background: "#1c232d", color: "#cfd6df", border: "1px solid #313a47",
+              borderRadius: 8, padding: "8px 14px", fontSize: 12, fontWeight: 700, cursor: "pointer",
+            }}
+          >
+            ⟲ Reset Draft
+          </button>
+        </div>
+      </div>
+
+      <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "center", flexWrap: "wrap" }}>
+        {/* draft board — staggered by pick order, the main focus */}
+        <div ref={boardRef} style={{ order: 3, flexShrink: 0, padding: 6 }}>
+          <div style={{ display: "grid", gridTemplateColumns: "116px 116px", columnGap: 8, marginBottom: 8 }}>
+            {ColumnHeader({ side: leftSide })}
+            {ColumnHeader({ side: other(leftSide) })}
+          </div>
+          {(() => {
+            const PICK_W = 116, BAN_RATIO = 0.66, COL_GAP = 8, GAP = 6, STEP = 0.3;
+            const ALT_W = 36, ALT_H = 20, ALT_GAP = 4;
+            const perRow = Math.max(1, Math.floor((PICK_W + ALT_GAP) / (ALT_W + ALT_GAP)));
+            const mH = (t) => Math.round(((t === "ban" ? PICK_W * BAN_RATIO : PICK_W) * 144) / 256);
+            let y = 0;
+            const colBottom = { radiant: 0, dire: 0 };
+            const posMap = {};
+            SLOTS.forEach((s) => {
+              const a = get(s.o);
+              const side = seatSide(s.seat);
+              const h = mH(s.type);
+              const rows = a.alts.length ? Math.ceil(a.alts.length / perRow) : 0;
+              const aH = rows ? rows * (ALT_H + ALT_GAP) : 0;
+              const top = Math.max(y, colBottom[side]);
+              posMap[s.o] = { top, side };
+              colBottom[side] = top + h + aH + GAP;
+              y = top + h * STEP;
+            });
+            const bodyH = Math.max(colBottom.radiant, colBottom.dire);
+            const colX = PICK_W + COL_GAP;
+            return (
+              <div style={{ position: "relative", width: PICK_W * 2 + COL_GAP, height: bodyH }}>
+                {SLOTS.map((s) => {
+                  const p = posMap[s.o];
+                  const isLeft = p.side === leftSide;
+                  return (
+                    <div key={s.o} style={{ position: "absolute", top: p.top, left: isLeft ? 0 : colX, width: PICK_W }}>
+                      {Slot({ s, position: isLeft ? "left" : "right" })}
+                    </div>
+                  );
+                })}
+              </div>
+            );
+          })()}
+        </div>
+
+        {/* adjustable empty gap (drag to add/remove free space) */}
+        <div
+          ref={gutterRef}
+          onMouseDown={startDrag}
+          title="Drag to change the empty gap"
+          style={{
+            order: 2, alignSelf: "stretch", width: gap, flexShrink: 0, cursor: "col-resize",
+            display: "flex", alignItems: "flex-start", justifyContent: "center", paddingTop: 40,
+          }}
+        >
+          <div style={{ width: 4, height: 46, borderRadius: 3, background: "#2b333f" }} />
+        </div>
+
+        {/* hero pool — compact, secondary */}
+        <div style={{ order: 1, flexShrink: 0, width: 560 }}>
+          <div style={{ display: "flex", gap: 8, alignItems: "center", marginBottom: 10, flexWrap: "wrap" }}>
+            <input
+              ref={searchRef}
+              value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search hero… (or just start typing)"
+              style={{
+                flex: "1 1 160px", background: "#12161d", border: "1px solid #2b333f",
+                borderRadius: 8, padding: "9px 12px", color: "#e6eaf0", fontSize: 13, outline: "none",
+              }}
+            />
+            {[["attr", "By attribute"], ["alpha", "A–Z"]].map(([m, label]) => {
+              const on = poolMode === m;
+              return (
+                <button
+                  key={m} onClick={() => setPoolMode(m)}
+                  style={{
+                    background: on ? "#26374a" : "#12161d",
+                    color: on ? "#eaf2fb" : "#aeb6c1",
+                    border: `1px solid ${on ? RADIANT : "#2b333f"}`,
+                    borderRadius: 8, padding: "8px 14px", fontSize: 12, fontWeight: 700, cursor: "pointer",
+                  }}
+                >
+                  {label}
+                </button>
+              );
+            })}
+          </div>
+
+          <div
+            style={{
+              fontSize: 12, color: "#9aa4b1", marginBottom: 10, padding: "8px 12px",
+              background: "#12161d", border: "1px solid #232b36", borderRadius: 8,
+              display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap",
+            }}
+          >
+            <span>
+              Assigning to:{" "}
+              <b style={{ color: GOLD }}>
+                Stage {stageOf(target.order)} ·{" "}
+                {activeSlotType === "ban" ? "Ban" : "Pick"} {stageIndex(target.order)}
+                {target.kind === "alt" ? ` · alt ${target.altIndex + 1}` : ""}
+              </b>
+            </span>
+            <span style={{ marginLeft: "auto", color: "#5a6472", fontSize: 11 }}>
+              type to search · ↑↓ move slot · Enter picks top result
+            </span>
+          </div>
+
+          {searched.length === 0 ? (
+            <div style={{ color: "#5a6472", fontSize: 13, padding: 20, textAlign: "center" }}>
+              No heroes found — try another search.
+            </div>
+          ) : poolMode === "alpha" ? (
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(48px, 1fr))", gap: 4 }}>
+              {alphaList.map(heroCell)}
+            </div>
+          ) : (
+            ["str", "agi", "int", "uni"].map((attr) => {
+              const list = searched
+                .filter((h) => h.attr === attr)
+                .sort((a, b) => a.name.localeCompare(b.name));
+              if (!list.length) return null;
+              return (
+                <div key={attr} style={{ marginBottom: 12 }}>
+                  <div
+                    style={{
+                      color: ATTR[attr].color, fontWeight: 800, fontSize: 13,
+                      letterSpacing: 0.5, margin: "2px 0 6px",
+                    }}
+                  >
+                    {ATTR[attr].label}
+                  </div>
+                  <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(48px, 1fr))", gap: 4 }}>
+                    {list.map(heroCell)}
+                  </div>
+                </div>
+              );
+            })
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+</script>
+
+<script>
+(function () {
+  function boot(msg, isErr) {
+    var el = document.getElementById("boot");
+    if (el) { el.className = isErr ? "err" : ""; el.textContent = msg; }
+  }
+  window.addEventListener("error", function (e) {
+    boot("Runtime error:\n" + ((e && (e.message || e.error)) || e) +
+         (e && e.filename ? "\n" + e.filename + ":" + e.lineno : ""), true);
+  });
+
+  // localStorage-backed storage for local use (window.storage is used inside claude.ai)
+  if (!window.storage) {
+    window.storage = {
+      get: function (k){ var v=localStorage.getItem(k); return Promise.resolve(v==null?null:{key:k,value:v}); },
+      set: function (k,v){ localStorage.setItem(k,v); return Promise.resolve({key:k,value:v}); },
+      delete: function (k){ localStorage.removeItem(k); return Promise.resolve({key:k,deleted:true}); }
+    };
+  }
+
+  function loadOne(urls, done) {
+    var i = 0;
+    (function attempt() {
+      if (i >= urls.length) { done(new Error("failed to load: " + urls[0])); return; }
+      var s = document.createElement("script");
+      s.src = urls[i++];
+      s.onload = function () { done(null); };
+      s.onerror = attempt;
+      document.head.appendChild(s);
+    })();
+  }
+  function loadAll(list, done) {
+    (function next(idx) {
+      if (idx >= list.length) { done(null); return; }
+      boot("Loading: " + list[idx].name + " …");
+      loadOne(list[idx].urls, function (err) { if (err) { done(err); return; } next(idx + 1); });
+    })(0);
+  }
+
+  var libs = [
+    { name:"React", urls:[
+      "https://cdn.jsdelivr.net/npm/react@18.3.1/umd/react.production.min.js",
+      "https://unpkg.com/react@18.3.1/umd/react.production.min.js",
+      "https://cdnjs.cloudflare.com/ajax/libs/react/18.3.1/umd/react.production.min.js"]},
+    { name:"ReactDOM", urls:[
+      "https://cdn.jsdelivr.net/npm/react-dom@18.3.1/umd/react-dom.production.min.js",
+      "https://unpkg.com/react-dom@18.3.1/umd/react-dom.production.min.js",
+      "https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.3.1/umd/react-dom.production.min.js"]},
+    { name:"Babel", urls:[
+      "https://cdn.jsdelivr.net/npm/@babel/standalone@7.26.4/babel.min.js",
+      "https://unpkg.com/@babel/standalone@7.26.4/babel.min.js",
+      "https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.26.4/babel.min.js"]}
+  ];
+
+  loadAll(libs, function (err) {
+    if (err) {
+      boot("Could not load libraries from the internet.\nReason: " + err.message +
+           "\n\nCheck your internet connection and that jsdelivr/unpkg/cdnjs are not blocked " +
+           "(corporate proxy, VPN or ad blocker).", true);
+      return;
+    }
+    try {
+      if (!window.React || !window.ReactDOM) throw new Error("React did not initialize");
+      if (!window.Babel) throw new Error("Babel did not initialize");
+      var code = document.getElementById("app-src").textContent;
+      var out = Babel.transform(code, { presets: ["react"] }).code;
+      var factory = new Function("React", out + "\n;return App;");
+      var App = factory(window.React);
+      if (typeof App !== "function") throw new Error("App component did not build");
+      ReactDOM.createRoot(document.getElementById("root")).render(React.createElement(App));
+    } catch (e) {
+      boot("Build/run error:\n" + (e && e.stack ? e.stack : e), true);
+    }
+  });
+})();
+</script>
+</body>
+</html>
